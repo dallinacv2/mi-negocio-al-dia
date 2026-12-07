@@ -939,6 +939,8 @@ function pintar() {
 }
 
 const TIPO_PAGO = {prestamo: 'Cuota de préstamo', mora: 'Mora por atraso', venta: 'Abono a venta a crédito'};
+/* Un pago con descuento:true NO es dinero recibido (solo baja lo que se debe). Uno con devolucion:true es dinero devuelto al cliente (monto negativo). */
+const etiquetaPago = x => x.descuento ? 'Descuento' : x.devolucion ? 'Devolución de dinero' : (TIPO_PAGO[x.tipo] || x.tipo);
 const vacio = (t, s, btn = '') => `<div class="empty"><b>${t}</b>${s}${btn ? `<div style="margin-top:12px">${btn}</div>` : ''}</div>`;
 const telWa = t => { let d = String(t || '').replace(/\D/g, ''); if (d.length === 10) d = '1' + d; return d; };
 function wa(nombre, tel, texto) {
@@ -998,7 +1000,7 @@ function vInicio(cobros) {
   const h = hoy();
   const ventasHoy = S.ventas.filter(v => v.fecha === h);
   const vendido = ventasHoy.reduce((a, v) => a + v.total, 0);
-  const entro = ventasHoy.reduce((a, v) => a + v.pagado0, 0) + S.pagos.filter(x => x.fecha === h).reduce((a, x) => a + x.monto, 0);
+  const entro = ventasHoy.reduce((a, v) => a + v.pagado0, 0) + S.pagos.filter(x => x.fecha === h && !x.descuento).reduce((a, x) => a + x.monto, 0);
   const gasto = S.gastos.filter(g => g.fecha === h).reduce((a, g) => a + g.monto, 0);
   const porCobrar = S.prestamos.reduce((a, p) => a + detalle(p).saldo, 0) + S.ventas.reduce((a, v) => a + ventaSaldo(v), 0);
   const vencido = S.prestamos.reduce((a, p) => a + detalle(p).vencido, 0);
@@ -1077,7 +1079,7 @@ function vCobros(cobros) {
   return `<div class="tools"><div class="seg">${chip('todos', 'Todos')}${chip('atrasados', 'Atrasados')}${chip('hoy', 'Hoy')}${chip('semana', '7 días')}</div></div>
   <div class="panel">${L.length ? L.map(rowCobro).join('') : vacio('Nada por cobrar aquí', 'Cuando haya cuotas o ventas a crédito pendientes, aparecen en este orden: primero las más antiguas.')}</div>
   ${L.length ? `<p class="small muted">${L.length} ${L.length === 1 ? 'cobro' : 'cobros'} por ${money(tot)}</p>` : ''}
-  <div class="sec"><h2>Cobros recientes</h2><div class="panel">${rec.length ? rec.map(x => `<div class="row"><div class="main"><div class="t">${esc(nombreCli(x.clienteId))}</div><div class="s">${fmtF(x.fecha)} · ${TIPO_PAGO[x.tipo] || x.tipo}${x.nota ? ' · ' + esc(x.nota) : ''}</div></div><div class="amt">${money(x.monto)}</div><div class="acts"><button class="btn sm" data-act="edit-pago" data-id="${x.id}">Editar</button><button class="btn sm" data-act="recibo-pago" data-id="${x.id}">Recibo</button><button class="btn sm danger" data-act="del-pago" data-id="${x.id}">Anular</button></div></div>`).join('') : vacio('Sin cobros todavía', 'Cada pago que registres queda aquí.')}</div></div>`;
+  <div class="sec"><h2>Cobros recientes</h2><div class="panel">${rec.length ? rec.map(x => `<div class="row"><div class="main"><div class="t">${esc(nombreCli(x.clienteId))}</div><div class="s">${fmtF(x.fecha)} · ${etiquetaPago(x)}${x.nota ? ' · ' + esc(x.nota) : ''}</div></div><div class="amt">${money(x.monto)}</div><div class="acts"><button class="btn sm" data-act="edit-pago" data-id="${x.id}">Editar</button>${x.descuento || x.devolucion ? '' : `<button class="btn sm" data-act="recibo-pago" data-id="${x.id}">Recibo</button>`}<button class="btn sm danger" data-act="del-pago" data-id="${x.id}">Anular</button></div></div>`).join('') : vacio('Sin cobros todavía', 'Cada pago que registres queda aquí.')}</div></div>`;
 }
 /* ===== Pantallas: Préstamos y Clientes ===== */
 const buscaBox = (ph) => `<input id="q" type="search" placeholder="${ph}" value="${esc(UI.q)}" autocomplete="off">`;
@@ -1134,7 +1136,7 @@ function verPrestamoCliente(id) {
   ${proximoHtml}
   ${d.moraPend > 0 ? `<p class="small" style="margin-top:8px">Mora pendiente: <b class="num">${money(d.moraPend)}</b> · Mora cobrada: <b class="num">${money(d.moraCobrada)}</b> (separada del saldo del préstamo)</p>` : ''}
   <h3 style="margin:16px 0 6px;font-size:15px">Pagos realizados</h3>
-  ${pagos.length ? pagos.slice(0,5).map(x => `<div class="row" style="padding-inline:0"><div class="main"><div class="t">${fmtF(x.fecha)} · ${x.tipo === 'mora' ? 'Mora' : 'Cuota'}</div><div class="s">${esc(x.nota || '')}</div></div><div class="amt">${money(x.monto)}</div></div>`).join('') + (pagos.length > 5 ? `<p class="small muted">y ${pagos.length - 5} pago${pagos.length - 5 === 1 ? '' : 's'} más</p>` : '') : '<p class="small muted">Aún no hay pagos registrados.</p>'}
+  ${pagos.length ? pagos.slice(0,5).map(x => `<div class="row" style="padding-inline:0"><div class="main"><div class="t">${fmtF(x.fecha)} · ${x.descuento ? 'Descuento' : x.tipo === 'mora' ? 'Mora' : 'Cuota'}</div><div class="s">${esc(x.nota || '')}</div></div><div class="amt">${money(x.monto)}</div></div>`).join('') + (pagos.length > 5 ? `<p class="small muted">y ${pagos.length - 5} pago${pagos.length - 5 === 1 ? '' : 's'} más</p>` : '') : '<p class="small muted">Aún no hay pagos registrados.</p>'}
   <div class="foot">
     <button class="btn" data-act="ver-prestamo-completo" data-id="${id}">Ver tabla de amortización completa</button>
     <button class="btn" data-act="imprimir-prestamo-cliente" data-id="${id}">Imprimir / PDF</button>
@@ -1252,7 +1254,7 @@ function imprimirPrestamoCliente(id) {
     {k: d.abierto ? 'Interés del período' : 'Valor cuota', v: money(d.vc)}, {k: d.abierto ? 'Capital pendiente' : 'Total', v: money(d.abierto ? d.capitalPend : d.total)},
     {k: 'Pagado', v: money(d.pagado)}, {k: 'Saldo pendiente', v: money(d.saldo)}, {k: 'Próximo vencimiento', v: proximoTxt}, ...bloquesMora(p, d),
     {h: 'Pagos realizados'}];
-  if (pagos.length) bloques.push({tabla: {cols: [{t: 'Fecha', w: 80}, {t: 'Tipo', w: 60}, {t: 'Nota'}, {t: 'Monto', w: 100, der: true}], filas: pagos.map(x => [fmtF(x.fecha), x.tipo === 'mora' ? 'Mora' : 'Cuota', x.nota || '', money(x.monto)])}});
+  if (pagos.length) bloques.push({tabla: {cols: [{t: 'Fecha', w: 80}, {t: 'Tipo', w: 60}, {t: 'Nota'}, {t: 'Monto', w: 100, der: true}], filas: pagos.map(x => [fmtF(x.fecha), x.descuento ? 'Descuento' : x.tipo === 'mora' ? 'Mora' : 'Cuota', x.nota || '', money(x.monto)])}});
   else bloques.push({t: 'Sin pagos'});
   emitirDoc({negocio: c.negocio || 'Mi Negocio Al Día', titulo: 'Resumen de préstamo', bloques}, 'prestamo-' + (cli.nombre || 'cliente'));
 }
@@ -1308,7 +1310,7 @@ function verPrestamo(id) {
     <button class="btn sm" data-act="imprimir-tabla-prestamo" data-id="${id}">Imprimir tabla / PDF</button>
   </div>
   <h3 style="margin:16px 0 6px;font-size:15px">Pagos recibidos</h3>
-  ${pagos.length ? pagos.map(x => { const a = d.abierto && x.tipo === 'prestamo' ? d.asig[x.id] : null; return `<div class="row" style="padding-inline:0"><div class="main"><div class="t">${fmtF(x.fecha)} · ${x.tipo === 'mora' ? 'Mora' : a ? 'Interés' + (a.capital > 0 ? ' + capital' : '') : 'Cuota'}</div><div class="s">${a ? `Interés ${money(a.interes)} · Capital ${money(a.capital)}` + (x.nota ? ' · ' : '') : ''}${esc(x.nota || '')}</div></div><div class="amt">${money(x.monto)}</div><button class="btn sm" data-act="edit-pago" data-id="${x.id}">Editar</button><button class="btn sm" data-act="recibo-pago" data-id="${x.id}">Recibo</button></div>`; }).join('') : '<p class="small muted">Todavía no hay pagos.</p>'}
+  ${pagos.length ? pagos.map(x => { const a = d.abierto && x.tipo === 'prestamo' ? d.asig[x.id] : null; return `<div class="row" style="padding-inline:0"><div class="main"><div class="t">${fmtF(x.fecha)} · ${x.descuento ? 'Descuento' : x.tipo === 'mora' ? 'Mora' : a ? 'Interés' + (a.capital > 0 ? ' + capital' : '') : 'Cuota'}</div><div class="s">${a ? `Interés ${money(a.interes)} · Capital ${money(a.capital)}` + (x.nota ? ' · ' : '') : ''}${esc(x.nota || '')}</div></div><div class="amt">${money(x.monto)}</div><button class="btn sm" data-act="edit-pago" data-id="${x.id}">Editar</button>${x.descuento ? '' : `<button class="btn sm" data-act="recibo-pago" data-id="${x.id}">Recibo</button>`}</div>`; }).join('') : '<p class="small muted">Todavía no hay pagos.</p>'}
   ${d.condonado > 0 ? `<p class="small muted">Interés del período en curso no cobrado en el pago total: ${money(d.condonado)}</p>` : ''}
   ${p.nota ? `<p class="small muted">Nota: ${esc(p.nota)}</p>` : ''}
   <div class="foot"><button class="btn" data-act="ver-prestamo-cliente" data-id="${id}">Vista para cliente</button><button class="btn danger" data-act="del-prestamo" data-id="${id}">Eliminar</button><button class="btn" data-act="edit-prestamo" data-id="${id}">Editar</button><button class="btn" data-act="recibo-prestamo" data-id="${id}">Recibo del préstamo</button><button class="btn" data-act="cerrar">Cerrar</button>
@@ -1365,9 +1367,9 @@ function vVentas() {
   return kp + `<div class="tools">${buscaBox('Buscar venta o cliente')}${seg}<button class="btn pri" data-act="nueva-venta">Nueva venta</button></div>
   <div class="panel">${L.length ? L.slice(0, 80).map(v => { const s = ventaSaldo(v), mv = moraVenta(v);
     return `<div class="row"><div class="main"><div class="t">${esc(nombreCli(v.clienteId))} ${s > 0 ? `<span class="pill ${v.vence && diffDias(hoy(), v.vence) > 0 ? 'bad' : 'warn'}">Debe ${money(s)}</span>` : '<span class="pill ok">Pagada</span>'}${mv.moraPend > 0 ? ` <span class="pill bad">Mora ${money(mv.moraPend)}</span>` : ''}</div>
-      <div class="s">${fmtF(v.fecha)} · ${v.items.map(i => i.cant + ' ' + esc(i.nombre)).join(', ')}${v.nota ? ' · ' + esc(v.nota) : ''}</div></div>
+      <div class="s">${fmtF(v.fecha)} · ${v.items.map(i => i.cant + ' ' + esc(i.nombre)).join(', ')}${v.nota ? ' · ' + esc(v.nota) : ''}${v.devs && v.devs.length ? ' · Devuelto: ' + v.devs.map(g => g.items.map(i => i.cant + ' ' + esc(i.nombre)).join(', ')).join('; ') : ''}</div></div>
       <div class="amt">${money(v.total)}</div>
-      <div class="acts">${s > 0 || mv.moraPend > 0 ? `<button class="btn sm pri" data-act="cobrar" data-kind="venta" data-id="${v.id}">Cobrar</button>` : ''}${s > 0 && v.clienteId ? `<button class="btn sm" data-act="financiar" data-id="${v.id}">Financiar</button>` : ''}<button class="btn sm" data-act="edit-venta" data-id="${v.id}">Editar</button><button class="btn sm" data-act="recibo-venta" data-id="${v.id}">Recibo</button><button class="btn sm danger" data-act="del-venta" data-id="${v.id}">Anular</button></div></div>`; }).join('')
+      <div class="acts">${s > 0 || mv.moraPend > 0 ? `<button class="btn sm pri" data-act="cobrar" data-kind="venta" data-id="${v.id}">Cobrar</button>` : ''}${s > 0 && v.clienteId ? `<button class="btn sm" data-act="financiar" data-id="${v.id}">Financiar</button>` : ''}<button class="btn sm" data-act="edit-venta" data-id="${v.id}">Editar</button><button class="btn sm" data-act="devolver" data-id="${v.id}">Devolver</button><button class="btn sm" data-act="recibo-venta" data-id="${v.id}">Recibo</button><button class="btn sm danger" data-act="del-venta" data-id="${v.id}">Anular</button></div></div>`; }).join('')
     : vacio('Aún no hay ventas', 'Registra una venta y el inventario baja solo. Si el cliente no paga todo, queda como crédito.')}</div>`;
 }
 
@@ -1504,7 +1506,7 @@ function formCobro(kind, id) {
   const r = cobroInfo(kind, id, concepto);
   const optConcepto = conMora && concepto === 'cuota' ? sel('concepto', 'Este pago es de', [['cuota', kind === 'venta' ? 'Abono a la venta' : 'Cuotas del préstamo'], ['mora', 'Mora por atraso']], 'cuota', 'full') : `<input type="hidden" id="f-concepto" value="${concepto}">`;
   abrir(`<h2>Registrar pago</h2><p style="margin:0 0 12px"><b>${esc(nombreCli(r.cli))}</b><br><span class="muted small" id="cobro-tit">${r.tit} · pendiente ${money(r.saldo)}</span></p><div class="f" data-live="cobro" data-kind="${kind}" data-id="${id}">
-    ${optConcepto}${fld('monto', 'Monto recibido (RD$)', String(Math.round(r.sug * 100) / 100), 'number')}${fld('fecha', 'Fecha', hoy(), 'date')}${fld('nota', 'Nota (efectivo, transferencia…)', '', 'text', '', 'full')}
+    ${optConcepto}${fld('monto', 'Monto recibido (RD$)', String(Math.round(r.sug * 100) / 100), 'number')}${fld('desc', 'Descuento (RD$): lo que le perdonas', '', 'number', 'placeholder="0"')}${fld('fecha', 'Fecha', hoy(), 'date')}${fld('nota', 'Nota (efectivo, transferencia…)', '', 'text', '', 'full')}
     ${r.abierto ? '<div class="full preview" id="prev-cobro"></div>' : ''}</div>
     <div class="foot"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="save-cobro" data-kind="${kind}" data-id="${id}">Guardar pago</button></div>`);
   previewCobro();
@@ -1547,16 +1549,16 @@ function topePago(x) {
 }
 function formPago(id) {
   const x = S.pagos.find(p => p.id === id); if (!x) return;
-  const tope = x.liq ? null : topePago(x);
-  abrir(`<h2>Editar pago</h2><p style="margin:0 0 12px"><b>${esc(nombreCli(x.clienteId))}</b><br><span class="muted small">${TIPO_PAGO[x.tipo] || x.tipo}${tope != null ? ` · lo máximo que se puede poner es ${money(tope)}` : ''}</span></p>
-    ${x.liq ? '<p class="small" style="margin:0 0 10px">Este es un Pago total: aquí solo se puede cambiar la nota. Si el monto está mal, anula el pago y registra otro Pago total.</p>' : ''}
-    <div class="f">${fld('monto', 'Monto recibido (RD$)', String(x.monto), 'number', x.liq ? 'disabled' : '')}${fld('fecha', 'Fecha', x.fecha, 'date', x.liq ? 'disabled' : '')}${fld('nota', 'Nota', x.nota || '', 'text', '', 'full')}</div>
+  const tope = x.liq || x.devolucion ? null : topePago(x);
+  abrir(`<h2>Editar pago</h2><p style="margin:0 0 12px"><b>${esc(nombreCli(x.clienteId))}</b><br><span class="muted small">${etiquetaPago(x)}${tope != null ? ` · lo máximo que se puede poner es ${money(tope)}` : ''}</span></p>
+    ${x.liq ? '<p class="small" style="margin:0 0 10px">Este es un Pago total: aquí solo se puede cambiar la nota. Si el monto está mal, anula el pago y registra otro Pago total.</p>' : ''}${x.devolucion ? '<p class="small" style="margin:0 0 10px">Esta es una devolución de dinero: aquí solo se puede cambiar la nota. Si está mal, anúlala y registra otra devolución.</p>' : ''}
+    <div class="f">${fld('monto', x.descuento ? 'Monto del descuento (RD$)' : 'Monto recibido (RD$)', String(x.monto), 'number', x.liq || x.devolucion ? 'disabled' : '')}${fld('fecha', 'Fecha', x.fecha, 'date', x.liq || x.devolucion ? 'disabled' : '')}${fld('nota', 'Nota', x.nota || '', 'text', '', 'full')}</div>
     <div class="foot"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="save-pago" data-id="${id}">Guardar cambios</button></div>`);
 }
 async function savePago(id) {
   const x = S.pagos.find(p => p.id === id); if (!x) return;
   let nuevo;
-  if (x.liq) nuevo = {...x, nota: v$('nota')};
+  if (x.liq || x.devolucion) nuevo = {...x, nota: v$('nota')};
   else {
     const m = num(v$('monto')), tope = topePago(x);
     if (m <= 0) return aviso('Escribe el monto recibido.');
@@ -1572,22 +1574,29 @@ function previewCobro() {
   const live = document.querySelector('[data-live="cobro"]'), e = $('#prev-cobro'); if (!live || !e) return;
   const p = S.prestamos.find(x => x.id === live.dataset.id); if (!p || !esAbierto(p) || v$('concepto') === 'mora') { e.hidden = true; return; }
   e.hidden = false;
-  const d = detalle(p), m = num(v$('monto')), i = Math.min(m, d.interesPend), c = Math.min(Math.max(0, m - i), d.capitalPend), quedan = r2(d.capitalPend - c);
+  const d = detalle(p), m = num(v$('monto')) + num(v$('desc')), i = Math.min(m, d.interesPend), c = Math.min(Math.max(0, m - i), d.capitalPend), quedan = r2(d.capitalPend - c);
   e.innerHTML = `Interés <b class="num">${money(i)}</b> · Abono a capital <b class="num">${money(c)}</b><br>Capital quedará en <b class="num">${money(quedan)}</b> · próximo interés <b class="num">${money(r2(quedan * p.tasa / 100))}</b>`;
 }
 async function saveCobro(kind, id) {
-  const r = cobroInfo(kind, id, v$('concepto') || 'cuota'), m = num(v$('monto'));
-  if (m <= 0) return aviso('Escribe el monto recibido.');
-  if (m > r.saldo + 0.005) return aviso('El pago es mayor que lo que debe (' + money(r.saldo) + ').');
-  const pago = {id: uid(), tipo: r.tipo, refId: id, clienteId: r.cli, monto: m, fecha: v$('fecha') || hoy(), nota: v$('nota'), creado: Date.now()};
-  await guardar('pagos', pago);
-  cerrar(); aviso('Pago registrado'); reciboPago(pago.id);
+  const r = cobroInfo(kind, id, v$('concepto') || 'cuota'), m = num(v$('monto')), dc = num(v$('desc'));
+  if (m < 0 || dc < 0) return aviso('Los montos no pueden ser negativos.');
+  if (m <= 0 && dc <= 0) return aviso('Escribe el monto recibido.');
+  if (m + dc > r.saldo + 0.005) return aviso((dc > 0 ? 'El pago más el descuento es mayor que lo que debe (' : 'El pago es mayor que lo que debe (') + money(r.saldo) + ').');
+  const fecha = v$('fecha') || hoy(), creado = Date.now();
+  let pago = null;
+  if (m > 0) { pago = {id: uid(), tipo: r.tipo, refId: id, clienteId: r.cli, monto: m, fecha, nota: v$('nota'), creado}; await guardar('pagos', pago); }
+  /* El descuento es un registro aparte: baja lo que se debe pero no cuenta como dinero recibido */
+  if (dc > 0) await guardar('pagos', {id: uid(), tipo: r.tipo, refId: id, clienteId: r.cli, monto: dc, fecha, nota: 'Descuento' + (v$('nota') ? ' · ' + v$('nota') : ''), descuento: true, pagoId: pago ? pago.id : '', creado});
+  cerrar();
+  if (pago) { aviso(dc > 0 ? 'Pago y descuento registrados' : 'Pago registrado'); reciboPago(pago.id); } else aviso('Descuento registrado');
 }
 
 /* ----- Venta ----- */
 let EDIT_VENTA = '';   /* id de la venta que se está editando ('' = venta nueva) */
 let BORRADOR_VENTA = null;   /* lo escrito en la venta mientras se crea un artículo nuevo desde ella */
 const ventaPrev = id => S.ventas.find(v => v.id === id);
+const ligadaDe = v => v && v.prestamoId ? S.prestamos.find(x => x.id === v.prestamoId) : null;   /* préstamo en que se financió la venta */
+const finNuevo = (v, total, pag) => r2(total - pag - S.pagos.filter(x => x.tipo === 'venta' && x.refId === v.id).reduce((a, x) => a + x.monto, 0));
 const cantPrev = (v, pid) => v ? v.items.filter(i => i.pid === pid).reduce((a, i) => a + i.cant, 0) : 0;
 const lineaVenta = (l = {}) => { const v0 = ventaPrev(EDIT_VENTA), pSel = producto(l.pid);
   const opts = [['', 'Producto…'], ...S.productos.map(p => [p.id, `${p.nombre} (${p.stock + cantPrev(v0, p.id)})`])];
@@ -1606,18 +1615,12 @@ function formVenta(cli, editId, est) {
   const v0 = editId ? ventaPrev(editId) : null;
   if (editId && !v0) return;
   if (!S.productos.length && !est && !v0) { aviso('Primero crea el artículo que vas a vender.'); BORRADOR_VENTA = {est: {}, edit: ''}; return formProducto(undefined, 'venta'); }
-  const bloqueada = !!(v0 && v0.prestamoId && S.prestamos.some(x => x.id === v0.prestamoId));
+  const lig = ligadaDe(v0);
   const b = est || (v0 ? {cli: v0.clienteId, cobrado: String(v0.pagado0 || 0), fecha: v0.fecha, resto: 'credito', vence: v0.vence || '', mora: v0.mora || 0, nota: v0.nota || '',
     lineas: v0.items.map(i => ({pid: i.pid, nombre: i.nombre, cant: i.cant, precio: i.precio, garantia: i.garantia}))} : {cli: cli || ''});
   const titulo = v0 ? 'Editar venta' : 'Nueva venta';
-  if (bloqueada) {
-    abrir(`<h2>${titulo}</h2><p class="small" style="margin:0 0 10px;padding:8px 10px;border-radius:8px;background:rgba(255,170,0,.14)">Esta venta ya se financió en un préstamo. Aquí solo puedes cambiar el cliente, la fecha y la nota. Para cambiar los productos o el total, elimina primero el préstamo.</p>
-    <p class="small muted" style="margin:0 0 10px">${v0.items.map(i => i.cant + ' ' + esc(i.nombre)).join(', ')} · total ${money(v0.total)}</p>
-    <div class="f">${sel('cli', 'Cliente', optsCli('Cliente general').slice(1), v0.clienteId, 'full')}${fld('fecha', 'Fecha', v0.fecha, 'date')}${fld('nota', 'Nota', v0.nota || '', 'text', '', 'full')}</div>
-    <div class="foot"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="save-venta" data-id="${editId}">Guardar cambios</button></div>`);
-    return;
-  }
-  abrir(`<h2>${titulo}</h2><div class="f" data-live="venta">
+  const avisoLig = lig ? `<p class="small" style="margin:0 0 10px;padding:8px 10px;border-radius:8px;background:rgba(255,170,0,.14)">Esta venta está financiada en un préstamo. Al guardar, el préstamo se ajusta solo al nuevo saldo y los pagos que ya tenía se conservan.</p>` : '';
+  abrir(`<h2>${titulo}</h2>${avisoLig}<div class="f" data-live="venta">
     ${sel('cli', 'Cliente (opcional si pagan todo)', optsCli('Cliente general'), b.cli || '', 'full')}
     <div class="full"><button type="button" class="btn sm" data-act="cliente-rapido" data-from="venta">+ Nuevo cliente</button></div>
     <div class="full"><label>Productos, cantidad y precio</label><div id="lineas">${(b.lineas && b.lineas.length ? b.lineas : [{}]).map(l => lineaVenta(l)).join('')}</div><button class="btn sm" data-act="mas-linea">Agregar otro producto</button> <button type="button" class="btn sm" data-act="nuevo-producto-venta">+ Nuevo artículo</button></div>
@@ -1641,21 +1644,11 @@ function leerVenta() {
 function previewVenta() {
   const {total} = leerVenta(), c = v$('cobrado'), pag = c === '' ? total : num(c);
   $('#tv').innerHTML = `Total: <b class="num">${money(total)}</b>` + (pag < total - 0.005 ? ` · queda a crédito <b class="num">${money(total - pag)}</b>` : '');
-  $('#vencebox').hidden = !(pag < total - 0.005);
+  $('#vencebox').hidden = !(pag < total - 0.005) || !!ligadaDe(ventaPrev(EDIT_VENTA));
 }
 async function saveVenta(editId) {
   const v0 = editId ? ventaPrev(editId) : null;
   if (editId && !v0) return;
-  /* Venta ya financiada en un préstamo: solo cliente, fecha y nota */
-  if (v0 && v0.prestamoId && S.prestamos.some(x => x.id === v0.prestamoId)) {
-    const cli = v$('cli'), pr = S.prestamos.find(x => x.id === v0.prestamoId);
-    await guardar('ventas', {...v0, clienteId: cli, fecha: v$('fecha') || v0.fecha, nota: v$('nota')});
-    if (cli !== v0.clienteId) {
-      await guardar('prestamos', {...pr, clienteId: cli});
-      for (const x of S.pagos.filter(x => x.refId === v0.id || x.refId === pr.id)) await guardar('pagos', {...x, clienteId: cli});
-    }
-    cerrar(); aviso('Venta corregida'); return;
-  }
   EDIT_VENTA = editId || '';
   const {items, total} = leerVenta();
   if (!items.length) return aviso('Elige al menos un producto.');
@@ -1665,26 +1658,76 @@ async function saveVenta(editId) {
   if (items.some(i => i.precio < 0)) return aviso('El precio no puede ser negativo.');
   const c = v$('cobrado'), pag = c === '' ? total : num(c);
   if (pag < 0) return aviso('Lo cobrado no puede ser negativo.');
-  if (pag > total + 0.005) return aviso('Lo cobrado es mayor que el total.');
-  if (v0) {
+  const lig = ligadaDe(v0);
+  if (!v0 && pag > total + 0.005) return aviso('Lo cobrado es mayor que el total.');
+  if (v0 && !lig) {
     const yaPagado = S.pagos.filter(x => x.tipo === 'venta' && x.refId === v0.id).reduce((a, x) => a + x.monto, 0) + (v0.financiado || 0);
     if (pag + yaPagado > total + 0.005) return aviso(`Esta venta ya tiene ${money(yaPagado)} en abonos posteriores; con ese total y lo cobrado ahora se pasa. Corrige los números o el abono.`);
   }
   const cli = v$('cli');
-  if (pag < total - 0.005 && !cli) return aviso('Para vender a crédito elige un cliente.');
-  const financiar = pag < total - 0.005 && v$('resto') === 'financiar';
+  let fin = null;
+  if (lig) { fin = finNuevo(v0, total, pag); if (fin <= 0.005) return aviso('Con estos números la venta queda pagada y ya no necesita el préstamo. Elimina primero el préstamo ligado.'); }
+  if (!lig && pag < total - 0.005 && !cli) return aviso('Para vender a crédito elige un cliente.');
+  const financiar = !lig && pag < total - 0.005 && v$('resto') === 'financiar';
   const fecha = v$('fecha') || hoy();
   const venta = {...(v0 || {}), id: v0 ? v0.id : uid(), fecha, clienteId: cli, items, total, pagado0: pag, vence: pag < total - 0.005 ? (v$('vence') || sumaDias(fecha, 15)) : '', nota: v$('nota'), creado: v0 ? v0.creado : Date.now()};
-  delete venta.mora; if (pag < total - 0.005 && num(v$('mora')) > 0) venta.mora = num(v$('mora'));
+  if (lig) { venta.financiado = fin; venta.vence = ''; }
+  else { delete venta.mora; if (pag < total - 0.005 && num(v$('mora')) > 0) venta.mora = num(v$('mora')); }
   await guardar('ventas', venta);
   /* Inventario: se devuelve lo de antes y se descuenta lo nuevo (solo la diferencia) */
   const pids = new Set([...Object.keys(porProd), ...Object.keys(antes)]);
   for (const pid of pids) { const p = producto(pid); const dif = (porProd[pid] || 0) - (antes[pid] || 0); if (p && dif) await guardar('productos', {...p, stock: p.stock - dif}); }
-  if (v0 && cli !== v0.clienteId) for (const x of S.pagos.filter(x => x.refId === v0.id)) await guardar('pagos', {...x, clienteId: cli});
+  if (lig) await guardar('prestamos', {...lig, capital: fin, clienteId: cli});
+  if (v0 && cli !== v0.clienteId) for (const x of S.pagos.filter(x => x.refId === v0.id || (lig && x.refId === lig.id))) await guardar('pagos', {...x, clienteId: cli});
   cerrar();
   if (v0 && !financiar) { aviso('Venta corregida'); return; }
   if (financiar) { aviso((v0 ? 'Venta corregida' : 'Venta registrada') + '. Ahora financia el saldo.'); formFinanciar(venta.id); return; }
   aviso('Venta registrada'); reciboVenta(venta.id);
+}
+/* ----- Devolución: el cliente regresa parte de lo vendido ----- */
+let DEV_TOCADO = false;
+function formDevolucion(id) {
+  const v = ventaPrev(id); if (!v) return;
+  DEV_TOCADO = false;
+  const lig = ligadaDe(v);
+  abrir(`<h2>Devolución</h2><p style="margin:0 0 12px"><b>${esc(nombreCli(v.clienteId))}</b><br><span class="muted small">Venta del ${fmtF(v.fecha)} · total ${money(v.total)} · pagado ${money(ventaPagado(v))}</span></p>
+    <div class="f" data-live="devolucion" data-id="${id}">
+    <div class="full"><label>Cuántos devuelve de cada artículo</label>${v.items.map((i, k) => `<div class="dv" style="display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:6px;margin-bottom:6px;align-items:center"><span>${esc(i.nombre)} <span class="muted small">(${i.cant} × ${money(i.precio)})</span></span><input class="dvc" type="number" min="0" max="${i.cant}" step="any" value="0" aria-label="Cantidad devuelta"></div>`).join('')}</div>
+    ${fld('fecha', 'Fecha de la devolución', hoy(), 'date')}${sel('stock', 'El artículo', [['si', 'Regresa al inventario'], ['no', 'No regresa (dañado)']], 'si')}
+    ${lig ? '' : fld('dinero', 'Dinero que le devuelves al cliente (RD$)', '0', 'number', '', 'full')}
+    ${fld('nota', 'Motivo (opcional)', '', 'text', '', 'full')}
+    <div class="full preview" id="prev-dev"></div></div>
+    <div class="foot"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" data-act="save-devolucion" data-id="${id}">Registrar devolución</button></div>`);
+  previewDevolucion();
+}
+function leerDevolucion(v) { return [...document.querySelectorAll('#modal .dv')].map(r => num(r.querySelector('.dvc').value)); }
+function previewDevolucion() {
+  const live = document.querySelector('[data-live="devolucion"]'), e = $('#prev-dev'); if (!live || !e) return;
+  const v = ventaPrev(live.dataset.id); if (!v) return;
+  const qs = leerDevolucion(v), valor = r2(v.items.reduce((a, i, k) => a + (qs[k] || 0) * i.precio, 0)), total = r2(v.total - valor), lig = ligadaDe(v);
+  if (lig) { const fin = finNuevo(v, total, v.pagado0 || 0); e.innerHTML = `Valor devuelto <b class="num">${money(valor)}</b> · nuevo total <b class="num">${money(total)}</b><br>El préstamo ligado bajará de <b class="num">${money(lig.capital)}</b> a <b class="num">${money(Math.max(0, fin))}</b>.`; return; }
+  const sobra = Math.max(0, r2(ventaPagado(v) - total)), din = $('#f-dinero');
+  if (din && !DEV_TOCADO) din.value = String(sobra);
+  e.innerHTML = `Valor devuelto <b class="num">${money(valor)}</b> · nuevo total <b class="num">${money(total)}</b><br>` + (sobra > 0 ? `Ya pagó de más <b class="num">${money(sobra)}</b>: ese es el máximo que puedes devolverle en dinero.` : `Lo que debe baja a <b class="num">${money(Math.max(0, r2(total - ventaPagado(v))))}</b>.`);
+}
+async function saveDevolucion(id) {
+  const v = ventaPrev(id); if (!v) return;
+  const qs = leerDevolucion(v);
+  if (qs.some((q, k) => q < 0 || q > v.items[k].cant + 1e-9)) return aviso('Una cantidad no es válida.');
+  if (!qs.some(q => q > 0)) return aviso('Escribe cuántos devuelve.');
+  const items = v.items.map((i, k) => ({...i, cant: r2(i.cant - qs[k])})).filter(i => i.cant > 0.0001);
+  if (!items.length) return aviso('Si devuelve todo, mejor usa "Anular" para deshacer la venta.');
+  const valor = r2(v.items.reduce((a, i, k) => a + qs[k] * i.precio, 0)), total = r2(v.total - valor), lig = ligadaDe(v), fecha = v$('fecha') || hoy(), vuelve = v$('stock') === 'si';
+  let dinero = 0, fin = null;
+  if (lig) { fin = finNuevo(v, total, v.pagado0 || 0); if (fin <= 0.005) return aviso('Esta devolución es mayor que lo que quedó financiado. Elimina primero el préstamo ligado.'); }
+  else { const sobra = Math.max(0, r2(ventaPagado(v) - total)); dinero = num(v$('dinero')); if (dinero < 0 || dinero > sobra + 0.005) return aviso(`El dinero devuelto no puede ser mayor que ${money(sobra)}.`); }
+  const venta = {...v, items, total, devs: [...(v.devs || []), {fecha, nota: v$('nota'), vuelve, dinero, items: v.items.map((i, k) => qs[k] > 0 ? {nombre: i.nombre, cant: qs[k], precio: i.precio} : null).filter(Boolean)}]};
+  if (lig) { venta.financiado = fin; venta.vence = ''; }
+  await guardar('ventas', venta);
+  if (vuelve) for (let k = 0; k < v.items.length; k++) { const p = producto(v.items[k].pid); if (p && qs[k] > 0) await guardar('productos', {...p, stock: p.stock + qs[k]}); }
+  if (lig) await guardar('prestamos', {...lig, capital: fin});
+  if (dinero > 0) await guardar('pagos', {id: uid(), tipo: 'venta', refId: id, clienteId: v.clienteId, monto: -dinero, fecha, nota: 'Devolución' + (v$('nota') ? ': ' + v$('nota') : ''), devolucion: true, creado: Date.now()});
+  cerrar(); aviso('Devolución registrada');
 }
 /* ----- Financiar el saldo de una venta: se convierte en un préstamo con cuotas ----- */
 function formFinanciar(id) {
@@ -2007,8 +2050,10 @@ function mostrarRecibo(r, tel) {
 }
 function reciboVenta(id) {
   const v = S.ventas.find(x => x.id === id); if (!v) return;
-  const cli = cliente(v.clienteId) || {}, cred = Math.round((v.total - v.pagado0) * 100) / 100;
+  const cli = cliente(v.clienteId) || {}, cred = Math.max(0, Math.round((v.total - v.pagado0) * 100) / 100);
   const lineas = [['Cobrado al momento', money(v.pagado0)]];
+  const devuelto = -S.pagos.filter(y => y.devolucion && y.refId === v.id).reduce((a, y) => a + y.monto, 0);
+  if (devuelto > 0) lineas.push(['Dinero devuelto al cliente', money(devuelto)]);
   if (cred > 0) { lineas.push(['Queda a crédito', money(cred)]); if (v.vence && !v.financiado) lineas.push(['Fecha de pago', fmtF(v.vence)]); }
   if (v.mora > 0 && cred > 0 && !v.financiado) lineas.push(['Cargo por atraso', `${v.mora}% del saldo por día`]);
   if (v.financiado > 0) lineas.push(['Financiado en préstamo', money(v.financiado)]);
@@ -2057,6 +2102,8 @@ function reciboPago(id) {
     lineas = [['Concepto', 'Abono a venta del ' + fmtC(v.fecha)], ['Total de la venta', money(v.total)], ['Saldo pendiente', money(Math.max(0, v.total - pagadoAl))], ...lineasMora(moraVenta(v))];
     if (x.nota) lineas.push(['Nota', x.nota]);
   }
+  const ddesc = S.pagos.filter(y => y.descuento && y.pagoId === x.id).reduce((a, y) => a + y.monto, 0);
+  if (ddesc > 0) lineas.push(['Descuento aplicado', money(ddesc)]);
   mostrarRecibo({titulo: rc.titulo, texto: rc.texto, no: 'P-' + corto(x.id), fecha: x.fecha, cliente: cli.nombre || 'Cliente general', lineas, total: ['RECIBIDO', money(x.monto)]}, cli.tel);
 }
 
@@ -2097,7 +2144,8 @@ function vReportes() {
   const vts = S.ventas.filter(v => en(v.fecha));
   const vendido = vts.reduce((a, v) => a + v.total, 0), alMomento = vts.reduce((a, v) => a + v.pagado0, 0);
   const margen = vts.reduce((a, v) => a + v.items.reduce((b, i) => b + (i.precio - (i.costo || 0)) * i.cant, 0), 0);
-  const pg = S.pagos.filter(x => en(x.fecha));
+  const pgTodos = S.pagos.filter(x => en(x.fecha)), pg = pgTodos.filter(x => !x.descuento);   /* los descuentos no son dinero recibido */
+  const descVentas = pgTodos.filter(x => x.descuento && x.tipo === 'venta').reduce((a, x) => a + x.monto, 0);
   const abonos = pg.filter(x => x.tipo === 'venta').reduce((a, x) => a + x.monto, 0);
   const cuotas = pg.filter(x => x.tipo === 'prestamo').reduce((a, x) => a + x.monto, 0);
   const moraCob = pg.filter(x => x.tipo === 'mora').reduce((a, x) => a + x.monto, 0);
@@ -2107,7 +2155,7 @@ function vReportes() {
   const compras = gs.filter(g => g.cat === 'Compra de mercancía').reduce((a, g) => a + g.monto, 0);
   const porCat = {}; gs.forEach(g => { const k = g.cat || 'Otros'; porCat[k] = (porCat[k] || 0) + g.monto; });
   const entro = alMomento + abonos + cuotas + moraCob, salio = gastos + prestado;
-  const ganancia = margen + interesCob + moraCob - (gastos - compras);
+  const ganancia = margen + interesCob + moraCob - (gastos - compras) - descVentas;
   const m = {}; vts.forEach(v => v.items.forEach(i => { m[i.nombre] = (m[i.nombre] || 0) + i.cant; }));
   const top = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const atr = agendaCobros().filter(c => c.dias > 0).sort((a, b) => b.dias - a.dias);
@@ -2168,7 +2216,7 @@ function hojasRespaldo() {
     ...S.clientes.map(c => { const d = deudaCliente(c.id); return [c.nombre, c.tel || '', c.doc || '', c.dir || '', M(d.prestamos), M(d.ventas), M(d.total)]; })];
   const prestamos = [['Cliente', 'Tipo', 'Fecha', 'Capital', 'Interés %', 'Se aplica', 'Cuotas', 'Pagos', 'Valor cuota', 'Interés RD$', 'Total', 'Pagado', 'Saldo', 'Días de atraso', 'Mora generada', 'Mora cobrada', 'Mora pendiente', 'Estado'],
     ...S.prestamos.map(p => { const d = detalle(p); return [nombreCli(p.clienteId), p.tipoNombre || '', p.inicio, M(p.capital), p.tasa, esAbierto(p) ? 'Sobre el saldo' : p.base === 'mensual' ? 'Cada mes' : 'Una vez', esAbierto(p) ? 'Abierto' : p.cuotas, FREQ_N[p.freq], M(d.vc), M(d.interes), M(d.total), M(d.pagado), M(d.saldo), d.atrasoMax, M(d.mora), M(d.moraCobrada), M(d.moraPend), estadoPrestamo(p).txt]; })];
-  const pagos = [['Fecha', 'Cliente', 'Concepto', 'Monto', 'Nota'], ...[...S.pagos].sort((a, b) => a.fecha < b.fecha ? -1 : 1).map(x => [x.fecha, nombreCli(x.clienteId), TIPO_PAGO[x.tipo] || x.tipo, M(x.monto), x.nota || ''])];
+  const pagos = [['Fecha', 'Cliente', 'Concepto', 'Monto', 'Nota'], ...[...S.pagos].sort((a, b) => a.fecha < b.fecha ? -1 : 1).map(x => [x.fecha, nombreCli(x.clienteId), etiquetaPago(x), M(x.monto), x.nota || ''])];
   const ventas = [['Fecha', 'Cliente', 'Productos', 'Total', 'Cobrado al vender', 'Abonos', 'Saldo', 'Fecha de pago', 'Financiado en préstamo'],
     ...[...S.ventas].sort((a, b) => a.fecha < b.fecha ? -1 : 1).map(v => [v.fecha, nombreCli(v.clienteId), v.items.map(i => `${i.cant} ${i.nombre}`).join(', '), M(v.total), M(v.pagado0), M(ventaPagado(v) - v.pagado0), M(ventaSaldo(v)), v.vence || '', M(v.financiado || 0)])];
   const inventario = [['Producto', 'Categoría', 'Unidad', 'Costo', 'Precio', 'Cantidad', 'Aviso en', 'Margen %', 'Garantía'],
@@ -2515,7 +2563,7 @@ const ACT = {
   'rec-imprimir': () => NATIVO() ? generarPdfRecibo() : window.print(), 'rec-pdf': () => generarPdfRecibo(),
   'rec-copiar': async () => { try { await navigator.clipboard.writeText(RECIBO.txt); aviso('Recibo copiado'); } catch (e) { if (NATIVO()) { try { await CAPN.Plugins.Share.share({text: RECIBO.txt, dialogTitle: 'Compartir recibo'}); return; } catch (e2) {} } aviso('No se pudo copiar.'); } },
   'rec-imagen': () => generarImagenRecibo(),
-  'nueva-venta': () => formVenta(), 'save-venta': el => saveVenta(el.dataset.id), 'edit-venta': el => formVenta(null, el.dataset.id),
+  'nueva-venta': () => formVenta(), 'save-venta': el => saveVenta(el.dataset.id), 'edit-venta': el => formVenta(null, el.dataset.id), 'devolver': el => formDevolucion(el.dataset.id), 'save-devolucion': el => saveDevolucion(el.dataset.id),
   'nuevo-producto-venta': () => { BORRADOR_VENTA = {est: leerBorradorVenta(), edit: EDIT_VENTA}; formProducto(undefined, 'venta'); },
   'volver-venta': () => volverAVenta(),
   'edit-pago': el => formPago(el.dataset.id), 'save-pago': el => savePago(el.dataset.id), 'edit-gasto': el => formGasto(el.dataset.id),
@@ -2528,7 +2576,7 @@ const ACT = {
   'del-cliente': async el => { const id = el.dataset.id;
     if (S.prestamos.some(p => p.clienteId === id) || S.ventas.some(v => v.clienteId === id)) return aviso('Este cliente tiene préstamos o ventas. Elimínalos primero.');
     await borrar('clientes', id); cerrar(); aviso('Cliente eliminado'); },
-  'del-pago': el => borrar('pagos', el.dataset.id).then(() => aviso('Pago anulado')),
+  'del-pago': async el => { for (const y of S.pagos.filter(y => y.descuento && y.pagoId === el.dataset.id)) await borrar('pagos', y.id); await borrar('pagos', el.dataset.id); aviso('Pago anulado'); },
   'del-gasto': el => borrar('gastos', el.dataset.id),
   'del-venta': el => anularVenta(el.dataset.id),
   'del-producto': async el => { await borrar('productos', el.dataset.id); cerrar(); aviso('Producto eliminado'); }
@@ -2546,7 +2594,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { UI.q = e.target.value; pintar(); return; }
   const live = e.target.closest('[data-live]'); if (!live) return;
-  if (live.dataset.live === 'prestamo') previewPrestamo(); else if (live.dataset.live === 'venta') previewVenta(); else if (live.dataset.live === 'cobro') previewCobro(); else if (live.dataset.live === 'liquidar') previewLiquidar();
+  if (live.dataset.live === 'prestamo') previewPrestamo(); else if (live.dataset.live === 'venta') previewVenta(); else if (live.dataset.live === 'cobro') previewCobro(); else if (live.dataset.live === 'liquidar') previewLiquidar(); else if (live.dataset.live === 'devolucion') { if (e.target.id === 'f-dinero') DEV_TOCADO = true; previewDevolucion(); }
 });
 const setV = (id, v) => { const e = document.getElementById('f-' + id); if (e) e.value = v; };
 document.addEventListener('change', e => {
@@ -2621,6 +2669,7 @@ const BUILD_MINIMO = '1050';
 const NECESITA_ACT = /^\d+$/.test(APP_BUILD) && /^\d+$/.test(BUILD_MINIMO) && parseInt(APP_BUILD, 10) < parseInt(BUILD_MINIMO, 10);
 /* ----- Novedades: informe de lo que trajo la versión nueva. Sale una vez tras cada actualización ----- */
 const NOVEDADES = [
+  {f: '7 de diciembre', t: ['Descuento al cobrar: en "Registrar pago" hay un campo nuevo "Descuento". Ejemplo: debía 1000, pagó 900 y pones 100 de descuento; el saldo queda en 0. El descuento no cuenta como dinero recibido y baja la ganancia de las ventas', 'Devoluciones: en cada venta hay un botón "Devolver". Eliges qué artículo y cuántos devuelve; vuelve al inventario (o no, si está dañado) y puedes anotar el dinero que le devuelves. Para cambiarlo por otro artículo usa "Editar" en la venta', 'Las ventas ya financiadas en un préstamo ahora también se pueden editar completas: el préstamo se ajusta solo al nuevo saldo y conserva sus pagos', 'Los descuentos y devoluciones salen con su nombre en la lista de cobros y en el Excel']},
   {f: '24 de noviembre', t: ['Ahora puedes EDITAR préstamos: en el detalle del préstamo toca "Editar" para corregir monto, interés, cuotas, fecha, mora, notas o modalidad. Los pagos que ya tenía se conservan y los saldos se recalculan solos', 'Ahora puedes EDITAR ventas: toca "Editar" en la venta. El inventario se ajusta solo (devuelve lo anterior y descuenta lo nuevo). Si la venta ya se financió en un préstamo, solo se cambia cliente, fecha y nota', 'Ahora puedes EDITAR gastos y cobros (monto, fecha y nota) si te equivocaste. En un Pago total solo se cambia la nota', 'Nueva venta: botón "+ Nuevo artículo" para crear el artículo sin salir; al guardarlo vuelves a la venta con lo que ya escribiste y el artículo elegido', 'También al crear un cliente nuevo desde una venta ya no se pierde lo que habías escrito']},
   {f: '20 de noviembre', t: ['Revisión completa de la app: se corrigieron varios detalles internos, sin cambiar cómo se usa', 'Si usas la app en dos teléfonos, lo que registra uno ahora aparece solo en el otro (antes había que cerrar y abrir la app)', 'Pago total de un préstamo abierto el mismo día del vencimiento: el interés ahora cuenta como cobrado y los reportes cuadran', 'Si no hay internet al guardar, la app avisa que quedó guardado en el equipo y se sube solo cuando vuelve la red', 'Con muchos registros en la nube (más de mil) ahora se cargan todos', '"Olvidé mi PIN" ahora sí borra los datos del teléfono, como decía el aviso']},
   {f: '3 de noviembre — noche', t: ['Ventas a crédito: ahora puedes ponerles un cargo por atraso (% del saldo por día). Si el cliente no paga en la fecha acordada, empieza a generarse mora', 'La mora de una venta sale en la lista de cobros, en la lista de ventas y en los recibos; se cobra aparte del saldo, igual que en los préstamos', 'Si lo dejas en 0 no cobra mora, como antes']},
