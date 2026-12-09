@@ -178,11 +178,11 @@ th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05
   .menu-toggle,.sidebar,.sidebar-backdrop{display:none!important}
   .nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;gap:0;overflow-x:auto;scrollbar-width:none;background:var(--surface);border:0;border-top:1px solid var(--line);box-shadow:0 -4px 16px -10px rgba(10,16,22,.35);padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
   .nav::-webkit-scrollbar{display:none}
-  .nav button{flex:1 0 52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 1px 7px;font-size:10px;line-height:1.15;border:0;border-top:3px solid transparent;background:none;color:var(--muted);cursor:pointer;white-space:nowrap;position:relative}
+  .nav button{flex:1 0 76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:10px 4px 9px;min-height:62px;font-size:13px;line-height:1.15;border:0;border-top:3px solid transparent;background:none;color:var(--muted);cursor:pointer;white-space:nowrap;position:relative}
   .nav button[aria-selected="true"]{color:var(--accent);font-weight:600;border-top-color:var(--accent)}
-  .nav .nav-ico{font-size:20px;line-height:1}
-  .nav .badge{position:absolute;top:3px;left:calc(50% + 6px);margin:0}
-  .content{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  .nav .nav-ico{font-size:25px;line-height:1}
+  .nav .badge{position:absolute;top:4px;left:calc(50% + 8px);margin:0}
+  .content{padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 }
 @media print{.nav{display:none!important}}
 /* bloqueo con PIN */
@@ -2669,6 +2669,7 @@ const BUILD_MINIMO = '1050';
 const NECESITA_ACT = /^\d+$/.test(APP_BUILD) && /^\d+$/.test(BUILD_MINIMO) && parseInt(APP_BUILD, 10) < parseInt(BUILD_MINIMO, 10);
 /* ----- Novedades: informe de lo que trajo la versión nueva. Sale una vez tras cada actualización ----- */
 const NOVEDADES = [
+  {f: '8 de diciembre', t: ['El menú de abajo del teléfono ahora es más grande: letra e íconos más grandes y botones más fáciles de tocar. Se desliza de lado para ver todas las secciones']},
   {f: '7 de diciembre', t: ['Descuento al cobrar: en "Registrar pago" hay un campo nuevo "Descuento". Ejemplo: debía 1000, pagó 900 y pones 100 de descuento; el saldo queda en 0. El descuento no cuenta como dinero recibido y baja la ganancia de las ventas', 'Devoluciones: en cada venta hay un botón "Devolver". Eliges qué artículo y cuántos devuelve; vuelve al inventario (o no, si está dañado) y puedes anotar el dinero que le devuelves. Para cambiarlo por otro artículo usa "Editar" en la venta', 'Las ventas ya financiadas en un préstamo ahora también se pueden editar completas: el préstamo se ajusta solo al nuevo saldo y conserva sus pagos', 'Los descuentos y devoluciones salen con su nombre en la lista de cobros y en el Excel']},
   {f: '24 de noviembre', t: ['Ahora puedes EDITAR préstamos: en el detalle del préstamo toca "Editar" para corregir monto, interés, cuotas, fecha, mora, notas o modalidad. Los pagos que ya tenía se conservan y los saldos se recalculan solos', 'Ahora puedes EDITAR ventas: toca "Editar" en la venta. El inventario se ajusta solo (devuelve lo anterior y descuenta lo nuevo). Si la venta ya se financió en un préstamo, solo se cambia cliente, fecha y nota', 'Ahora puedes EDITAR gastos y cobros (monto, fecha y nota) si te equivocaste. En un Pago total solo se cambia la nota', 'Nueva venta: botón "+ Nuevo artículo" para crear el artículo sin salir; al guardarlo vuelves a la venta con lo que ya escribiste y el artículo elegido', 'También al crear un cliente nuevo desde una venta ya no se pierde lo que habías escrito']},
   {f: '20 de noviembre', t: ['Revisión completa de la app: se corrigieron varios detalles internos, sin cambiar cómo se usa', 'Si usas la app en dos teléfonos, lo que registra uno ahora aparece solo en el otro (antes había que cerrar y abrir la app)', 'Pago total de un préstamo abierto el mismo día del vencimiento: el interés ahora cuenta como cobrado y los reportes cuadran', 'Si no hay internet al guardar, la app avisa que quedó guardado en el equipo y se sube solo cuando vuelve la red', 'Con muchos registros en la nube (más de mil) ahora se cargan todos', '"Olvidé mi PIN" ahora sí borra los datos del teléfono, como decía el aviso']},
